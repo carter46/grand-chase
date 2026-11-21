@@ -7,21 +7,21 @@
     $needsVerify = (bool) session('needs_email_verification', true);
 @endphp
 <main class="w-full min-h-screen bg-surface flex items-center justify-center p-4 sm:p-6">
-    <div class="w-full max-w-lg bg-white border border-surface-container-highest shadow-xl overflow-hidden">
-        <div class="bg-inverse-surface px-6 py-8 text-center">
-            <div class="inline-flex items-center justify-center w-14 h-14 rounded-full bg-primary/20 mb-4">
-                <span class="material-symbols-outlined text-primary text-3xl">mark_email_read</span>
+    <div class="w-full max-w-lg bg-white border border-green-100 shadow-xl overflow-hidden">
+        <div class="bg-green-600 px-6 py-8 text-center">
+            <div class="inline-flex items-center justify-center w-14 h-14 rounded-full bg-white/20 mb-4">
+                <span class="material-symbols-outlined text-white text-3xl" style="font-variation-settings: 'FILL' 1;">check_circle</span>
             </div>
-            <h1 class="font-headline-lg text-on-primary text-2xl">Account created</h1>
-            <p class="font-body-md text-on-primary/70 mt-2">Your registration was successful.</p>
+            <h1 class="font-headline-lg text-white text-2xl">Account created</h1>
+            <p class="font-body-md text-white/80 mt-2">Your registration was successful.</p>
         </div>
 
         <div class="p-6 sm:p-8 flex flex-col gap-5">
             @if (Session::has('message'))
-                <div class="p-4 bg-error-container border border-error text-on-error-container font-body-sm">{{ Session::get('message') }}</div>
+                <div class="p-4 bg-red-50 border border-red-200 text-red-800 font-body-sm">{{ Session::get('message') }}</div>
             @endif
             @if (Session::has('success'))
-                <div class="p-4 bg-primary/10 border border-primary text-primary font-body-sm">{{ Session::get('success') }}</div>
+                <div class="p-4 bg-green-50 border border-green-200 text-green-800 font-body-sm">{{ Session::get('success') }}</div>
             @endif
 
             @if ($needsVerify)
@@ -43,7 +43,7 @@
                     @if (!Auth::user()->hasVerifiedEmail())
                         <form method="POST" action="{{ route('verification.send') }}" class="flex flex-col gap-3">
                             @csrf
-                            <button type="submit" class="w-full bg-primary hover:bg-primary-container text-on-primary py-3.5 font-label-bold uppercase tracking-widest">
+                            <button type="submit" class="w-full bg-green-600 hover:bg-green-700 text-white py-3.5 font-label-bold uppercase tracking-widest">
                                 Resend verification email
                             </button>
                         </form>
@@ -57,7 +57,7 @@
                 <p class="font-body-md text-on-surface">
                     Your account is ready. You can sign in and start using {{ $settings->site_name ?? 'your account' }}.
                 </p>
-                <a href="{{ route('login') }}" class="w-full bg-primary hover:bg-primary-container text-on-primary py-3.5 font-label-bold uppercase tracking-widest text-center">
+                <a href="{{ route('login') }}" class="w-full bg-green-600 hover:bg-green-700 text-white py-3.5 font-label-bold uppercase tracking-widest text-center">
                     Go to login
                 </a>
                 @auth

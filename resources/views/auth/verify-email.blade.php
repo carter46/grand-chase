@@ -4,11 +4,11 @@
 @section('content')
 
 <div class="container py-12 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-    <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-        <div class="bg-gradient-to-r from-primary-500 to-primary-600 px-6 py-5">
+    <div class="bg-white rounded-xl shadow-sm border border-green-100 overflow-hidden">
+        <div class="bg-green-600 px-6 py-5">
             <div class="flex items-center justify-center">
                 <div class="bg-white/20 backdrop-blur-sm p-3 rounded-full">
-                    <i data-lucide="mail" class="h-10 w-10 text-white"></i>
+                    <i data-lucide="mail-check" class="h-10 w-10 text-white"></i>
                 </div>
             </div>
             <h1 class="text-white text-center font-bold text-2xl mt-4">Verify Your Email Address</h1>
@@ -59,14 +59,14 @@
             @endif
 
             @if (session('status') == 'verification-link-sent')
-                <div class="bg-blue-50 border-l-4 border-blue-500 p-4 mb-6 rounded-md">
-                    <p class="text-sm text-blue-700">A new verification link has been sent to your email address.</p>
+                <div class="bg-green-50 border-l-4 border-green-500 p-4 mb-6 rounded-md">
+                    <p class="text-sm text-green-700">A new verification link has been sent to your email address.</p>
                 </div>
             @endif
 
             <div class="text-center pt-4">
-                <div class="inline-flex items-center justify-center h-24 w-24 rounded-full bg-primary-50 mb-6">
-                    <i data-lucide="mail-check" class="h-12 w-12 text-primary-600"></i>
+                <div class="inline-flex items-center justify-center h-24 w-24 rounded-full bg-green-50 mb-6">
+                    <i data-lucide="mail-check" class="h-12 w-12 text-green-600"></i>
                 </div>
 
                 <h2 class="text-2xl font-bold text-gray-900 mb-4">Check your inbox</h2>
@@ -88,7 +88,7 @@
                     <form action="{{ route('verification.send') }}" method="POST">
                         @csrf
                         <button type="submit"
-                            class="inline-flex items-center justify-center w-full px-4 py-3 border border-transparent rounded-lg shadow-sm text-base font-medium text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 transition-colors">
+                            class="inline-flex items-center justify-center w-full px-4 py-3 border border-transparent rounded-lg shadow-sm text-base font-medium text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition-colors">
                             <i data-lucide="refresh-cw" class="h-5 w-5 mr-2"></i>
                             Resend verification email
                         </button>
@@ -96,7 +96,7 @@
 
                     <a href="{{ route('logout') }}"
                        onclick="event.preventDefault(); document.getElementById('logout-form').submit();"
-                       class="inline-flex items-center justify-center w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm text-base font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 transition-colors">
+                       class="inline-flex items-center justify-center w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm text-base font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-400 transition-colors">
                         <i data-lucide="log-out" class="h-5 w-5 mr-2 text-gray-400"></i>
                         Sign Out
                     </a>

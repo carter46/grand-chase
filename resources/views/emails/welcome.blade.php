@@ -21,7 +21,7 @@ You can access your online banking portal using these credentials:
                             
                           
                                
-@component('mail::button', ['url' => $settings->site_address . '/login'])
+@component('mail::button', ['url' => $settings->site_address . '/login', 'color' => 'success'])
 Access Your Account
 @endcomponent
 

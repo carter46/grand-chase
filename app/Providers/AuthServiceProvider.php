@@ -27,11 +27,14 @@ class AuthServiceProvider extends ServiceProvider
     {
         $this->registerPolicies();
 
-        // VerifyEmail::toMailUsing(function ($notifiable, $url) {
-        //     return (new MailMessage)
-        //         ->subject('Verify Email Address')
-        //         ->line('Click the button below to verify your email address.')
-        //         ->action('Verify Email Address', $url);
-        // });
+        VerifyEmail::toMailUsing(function ($notifiable, $url) {
+            return (new MailMessage)
+                ->subject('Verify Your Email Address')
+                ->greeting('Account created successfully')
+                ->line('Thanks for registering. Please confirm your email address to activate your account.')
+                ->action('Verify Email Address', $url)
+                ->line('If you did not create an account, no further action is required.')
+                ->success();
+        });
     }
 }
