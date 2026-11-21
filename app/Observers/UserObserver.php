@@ -38,7 +38,7 @@ class UserObserver
             if (session()->has('success')) {
                 session()->forget('success');
             }
-            session()->flash('success', 'Registration successful — check your email for the verification link.');
+            session()->flash('success', 'Registration successful. Check your email for the verification link.');
             \Log::info('User pending email verification after registration.', [
                 'user_id' => $user->id,
                 'email' => $user->email,

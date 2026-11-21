@@ -2,6 +2,7 @@
 
 namespace App\Http\Livewire\Admin;
 
+use App\Mail\WelcomeEmail;
 use App\Models\Deposit;
 use App\Models\Kyc;
 use App\Models\Plans;
@@ -14,6 +15,8 @@ use App\Traits\PingServer;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Livewire\WithPagination;
 use Livewire\Component;
 
@@ -106,29 +109,51 @@ class ManageUsers extends Component
 
     public function saveUser()
     {
-
         $this->validate();
 
-        $thisid = DB::table('users')->insertGetId([
+        $settings = Settings::where('id', '=', '1')->first();
+        $verificationEnabled = !$settings || $settings->enable_verification !== 'false';
+
+        $user = User::create([
             'name' => $this->fullname,
             'email' => $this->email,
-            'ref_by' => NULL,
+            'ref_by' => null,
             'username' => $this->username,
             'password' => Hash::make($this->password),
-            'created_at' => \Carbon\Carbon::now(),
-            'updated_at' => \Carbon\Carbon::now(),
+            'status' => 'active',
         ]);
 
-        //assign referal link to user
-        $settings = Settings::where('id', '=', '1')->first();
-        $user = User::where('id', $thisid)->first();
+        $user->forceFill([
+            'ref_link' => ($settings->site_address ?? url('/')) . '/ref/' . $user->username,
+        ])->save();
 
-        User::where('id', $thisid)
-            ->update([
-                'ref_link' => $settings->site_address . '/ref/' . $user->username,
+        try {
+            Mail::to($user->email)->send(new WelcomeEmail($user));
+        } catch (\Throwable $exception) {
+            Log::error('Admin create-user welcome email failed.', [
+                'user_id' => $user->id,
+                'error' => $exception->getMessage(),
             ]);
+        }
 
-        session()->flash('success', 'User created Sucessfully!');
+        if ($verificationEnabled && empty($user->email_verified_at)) {
+            try {
+                $user->sendEmailVerificationNotification();
+            } catch (\Throwable $exception) {
+                Log::error('Admin create-user verification email failed.', [
+                    'user_id' => $user->id,
+                    'error' => $exception->getMessage(),
+                ]);
+            }
+        }
+
+        session()->flash(
+            'success',
+            $verificationEnabled
+                ? 'User created successfully. A verification email was sent to ' . $user->email . '.'
+                : 'User created successfully.'
+        );
+
         return redirect()->route('manageusers');
     }
 

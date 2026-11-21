@@ -3,14 +3,13 @@
 namespace App\Http\Responses;
 
 use App\Models\Settings;
-use App\Providers\RouteServiceProvider;
-use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Laravel\Fortify\Contracts\RegisterResponse as RegisterResponseContract;
 
 class RegisterResponse implements RegisterResponseContract
 {
     /**
-     * Create an HTTP response that represents the object.
+     * After registration, always show a confirmation page (not a bare login redirect).
      *
      * @param  \Illuminate\Http\Request  $request
      * @return \Symfony\Component\HttpFoundation\Response
@@ -25,14 +24,18 @@ class RegisterResponse implements RegisterResponseContract
                 $verificationEnabled = false;
             }
         } catch (\Throwable $exception) {
-            // If we can't read the settings row, fall back to requiring verification
+            // Keep verification on if settings cannot be read
         }
 
-        if ($verificationEnabled) {
-            return redirect()->route('verification.notice');
-        }
+        $user = $request->user() ?: Auth::user();
+        $email = $user ? $user->email : $request->input('email');
 
-        return redirect()->intended(RouteServiceProvider::HOME);
+        return redirect()
+            ->route('register.success')
+            ->with('success', $verificationEnabled
+                ? 'Registration successful. Please check your email for the verification link.'
+                : 'Registration successful. You can now sign in.')
+            ->with('registered_email', $email)
+            ->with('needs_email_verification', $verificationEnabled);
     }
 }
-

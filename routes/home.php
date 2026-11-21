@@ -14,6 +14,9 @@ if (version_compare(PHP_VERSION, '7.1.0', '>=')) {
 Route::get('/cron', [AutoTaskController::class, 'autotopup'])->name('cron');
 //Front Pages Route
 Route::get('/', [HomePageController::class, 'index'])->name('home');
+Route::get('register/success', function () {
+    return view('auth.register-success');
+})->name('register.success');
 Route::get('terms', [HomePageController::class, 'terms'])->name('terms');
 Route::get('privacy', [HomePageController::class, 'privacy'])->name('privacy');
 Route::get('about', [HomePageController::class, 'about'])->name('about');
