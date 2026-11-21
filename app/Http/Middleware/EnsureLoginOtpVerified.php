@@ -3,17 +3,31 @@
 namespace App\Http\Middleware;
 
 use App\Http\Controllers\User\LoginOtpController;
+use App\Support\Impersonation;
 use Closure;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 /**
  * Keeps a customer who has signed in with their password, but not yet entered the emailed
  * login code, out of every customer area (dashboard, Jetstream profile, Livewire) until they do.
+ *
+ * Email verification comes first: never trap an unverified user on the login-OTP screen.
  */
 class EnsureLoginOtpVerified
 {
-    private const ALLOWED_ROUTES = ['pin', 'pinstatus', 'pin.resend', 'logout', 'session.check'];
+    private const ALLOWED_ROUTES = [
+        'pin',
+        'pinstatus',
+        'pin.resend',
+        'logout',
+        'session.check',
+        'verification.notice',
+        'verification.send',
+        'verification.verify',
+        'register.success',
+    ];
 
     public function handle(Request $request, Closure $next)
     {
@@ -21,8 +35,16 @@ class EnsureLoginOtpVerified
             return $next($request);
         }
 
-        if (!Auth::guard('web')->check() || $request->session()->get('hub_sso_login')) {
-            $request->session()->forget(LoginOtpController::PENDING_KEY);
+        if (!Auth::guard('web')->check()
+            || $request->session()->get('hub_sso_login')
+            || Impersonation::active()) {
+            $request->session()->forget([LoginOtpController::PENDING_KEY, 'login_otp']);
+            return $next($request);
+        }
+
+        $user = Auth::guard('web')->user();
+        // Finish email verification before login OTP, otherwise users bounce between the two.
+        if ($user instanceof MustVerifyEmail && !$user->hasVerifiedEmail()) {
             return $next($request);
         }
 

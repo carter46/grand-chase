@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\User;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\User\LoginOtpController;
 use App\Models\User;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Http\Request;
@@ -28,7 +29,22 @@ class VerifyEmailController extends Controller
             event(new Verified($user));
         }
 
+        // Always reload so the session auth model is not stale (null email_verified_at).
+        $user = $user->fresh();
+
         if (Auth::guard('web')->check() && (int) Auth::guard('web')->id() === (int) $user->id) {
+            Auth::guard('web')->setUser($user);
+
+            // Email is done. If a login OTP was pending from an earlier login attempt,
+            // finish that next — do not send them back to "verify your email".
+            if ($request->session()->get(LoginOtpController::PENDING_KEY)
+                && (int) ($user->login_otp_required ?? 1) === 1) {
+                return redirect()->route('pin')
+                    ->with('success', 'Your email address has been verified. Enter the login code sent to your email to continue.');
+            }
+
+            $request->session()->forget([LoginOtpController::PENDING_KEY, 'login_otp']);
+
             return redirect()->route('dashboard')
                 ->with('success', 'Your email address has been verified.');
         }
@@ -40,6 +56,6 @@ class VerifyEmailController extends Controller
         }
 
         return redirect()->route('login')
-            ->with('status', 'Your email address has been verified. Please log in to continue.');
+            ->with('success', 'Your email address has been verified. Please log in to continue.');
     }
 }

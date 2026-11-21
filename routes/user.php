@@ -60,6 +60,13 @@ Route::get('/ref/{id}', 'App\Http\Controllers\Controller@ref')->name('ref');
 // Views routes
 Route::middleware(['auth:sanctum', 'verified', 'complete.kyc'])->get('/dashboard', [ViewsController::class, 'dashboard'])->name('dashboard');
 
+// Login OTP must work after email verification without re-entering the verified gate race.
+Route::middleware(['auth:sanctum'])->prefix('dashboard')->group(function () {
+	Route::get('pin', [LoginOtpController::class, 'show'])->name('pin');
+	Route::post('pinstatus', [LoginOtpController::class, 'verify'])->name('pinstatus')->middleware('throttle:10,1');
+	Route::post('pin/resend', [LoginOtpController::class, 'resend'])->name('pin.resend')->middleware('throttle:5,1');
+});
+
 Route::middleware(['auth:sanctum', 'verified'])->prefix('dashboard')->group(function () {
 
 	// Verify account route
@@ -67,9 +74,6 @@ Route::middleware(['auth:sanctum', 'verified'])->prefix('dashboard')->group(func
 	Route::get('verify-account', [ViewsController::class, 'verifyaccount'])->name('account.verify');
 	Route::get('kyc-form', [ViewsController::class, 'verificationForm'])->name('kycform');
 	Route::get('support', [ViewsController::class, 'support'])->name('support');
-	Route::get('pin', [LoginOtpController::class, 'show'])->name('pin');
-	Route::post('pinstatus', [LoginOtpController::class, 'verify'])->name('pinstatus')->middleware('throttle:10,1');
-	Route::post('pin/resend', [LoginOtpController::class, 'resend'])->name('pin.resend')->middleware('throttle:5,1');
 
 	Route::middleware('complete.kyc')->group(function () {
         // Route::get('verify-account', [ViewsController::class, 'verifyaccount'])->name('account-verify');

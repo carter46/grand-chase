@@ -31,7 +31,8 @@ class Impersonation
 
         Auth::guard('web')->login($user, false);
 
-        session()->forget(LoginOtpController::PENDING_KEY);
+        // Impersonation must not hit customer login-OTP or stale pending flags.
+        session()->forget([LoginOtpController::PENDING_KEY, 'login_otp']);
         session()->put(self::ADMIN_KEY, $admin ? $admin->id : null);
         session()->put(self::USER_KEY, $user->id);
 
