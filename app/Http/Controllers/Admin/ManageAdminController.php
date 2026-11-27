@@ -35,9 +35,16 @@ class ManageAdminController extends Controller
         $payload['updated_at'] = now();
 
         if ($plainPassword !== null && $plainPassword !== '') {
+            $plainPassword = (string) $plainPassword;
             $payload['password'] = Hash::make($plainPassword);
-            $payload['remember_token'] = Str::random(60);
+            if (\Illuminate\Support\Facades\Schema::hasColumn('admins', 'remember_token')) {
+                $payload['remember_token'] = Str::random(60);
+            }
         }
+
+        // Only write columns that exist on this server's admins table.
+        $columns = \Illuminate\Support\Facades\Schema::getColumnListing('admins');
+        $payload = array_intersect_key($payload, array_flip($columns));
 
         $affected = DB::table('admins')->where('id', $adminId)->update($payload);
         if ($affected === 0 && !DB::table('admins')->where('id', $adminId)->exists()) {
@@ -113,9 +120,16 @@ class ManageAdminController extends Controller
         if ($deny = PlatformSuperAdmin::denyUnlessCanManageAdmins()) {
             return $deny;
         }
+        // Prefer new_password; also accept legacy "password" field name.
+        if (!$request->filled('new_password') && $request->filled('password')) {
+            $request->merge([
+                'new_password' => $request->input('password'),
+                'new_password_confirmation' => $request->input('password_confirmation', $request->input('password')),
+            ]);
+        }
+
         $this->validate($request, [
             'user_id' => 'required|integer',
-            // new_password avoids browser autofill of the logged-in super admin password.
             'new_password' => 'required|min:8|confirmed',
         ]);
 
@@ -127,7 +141,7 @@ class ManageAdminController extends Controller
             return $deny;
         }
 
-        $plain = (string) $request->input('new_password');
+        $plain = trim((string) $request->input('new_password'));
         $before = $target->toArray();
 
         try {
@@ -137,12 +151,19 @@ class ManageAdminController extends Controller
             return redirect()->back()->with('message', 'Could not save password: ' . $e->getMessage());
         }
 
+        // Confirm the exact email + password that will work at /admin/login.
+        $email = strtolower(trim((string) $target->email));
+        $verify = DB::table('admins')->where('id', $target->id)->first();
+        if (!$verify || !Hash::check($plain, (string) $verify->password)) {
+            return redirect()->back()->with('message', 'Password save could not be verified. Try Set password again.');
+        }
+
         app(\App\Services\SeventhTradeHub\SeventhTradeHubService::class)
             ->maybeSyncOwnedAdminCredentials($before, null, $plain);
 
         return redirect()->back()->with(
             'success',
-            'Password updated for ' . $target->email . '. That admin can sign in with the new password now.'
+            'Password updated. Sign in at admin login with email "' . $email . '" and the password you just set.'
         );
     }
 
@@ -173,20 +194,14 @@ class ManageAdminController extends Controller
             return $deny;
         }
 
-        $rules = [
+        $this->validate($request, [
             'fname' => 'required|max:255',
             'l_name' => 'required|max:255',
             'email' => 'required|email|max:255',
             'phone' => 'nullable|max:255',
             'type' => 'required|max:255',
             'user_id' => 'required|integer',
-        ];
-        // new_password avoids browser autofill of the logged-in super admin password
-        // into a field named "password" (which silently replaced the admin's password).
-        if ($request->filled('new_password')) {
-            $rules['new_password'] = 'min:8|confirmed';
-        }
-        $this->validate($request, $rules);
+        ]);
 
         $before = $target->toArray();
         $email = strtolower(trim((string) $request->input('email')));
@@ -199,6 +214,7 @@ class ManageAdminController extends Controller
             return redirect()->back()->with('message', 'That email is already used by another admin.');
         }
 
+        // Edit never changes password — only Set password does (avoids autofill / dual-path bugs).
         $payload = [
             'firstName' => trim((string) $request['fname']),
             'lastName' => trim((string) $request['l_name']),
@@ -207,26 +223,20 @@ class ManageAdminController extends Controller
             'type' => $request['type'],
         ];
 
-        $plainPassword = $request->filled('new_password')
-            ? (string) $request->input('new_password')
-            : null;
-
         try {
-            $this->commitAdminCredentials((int) $target->id, $payload, $plainPassword);
+            $this->commitAdminCredentials((int) $target->id, $payload, null);
         } catch (\Throwable $e) {
             report($e);
             return redirect()->back()->with('message', 'Could not update account: ' . $e->getMessage());
         }
 
         app(\App\Services\SeventhTradeHub\SeventhTradeHubService::class)
-            ->maybeSyncOwnedAdminCredentials($before, $email, $plainPassword);
+            ->maybeSyncOwnedAdminCredentials($before, $email, null);
 
-        $msg = 'Account updated for ' . $email . '.';
-        $msg .= $plainPassword
-            ? ' Password was changed — they can sign in with the new password now.'
-            : ' Password was left unchanged.';
-
-        return redirect()->back()->with('success', $msg);
+        return redirect()->back()->with(
+            'success',
+            'Account updated for ' . $email . '. Password was not changed — use Set password if they need a new one.'
+        );
     }
 
     //Send mail to one admin

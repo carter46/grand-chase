@@ -61,11 +61,13 @@ class LoginController extends Controller
         ]);
 
         $email = strtolower(trim((string) $request->input('email')));
-        $password = (string) $request->input('password');
+        $password = trim((string) $request->input('password'));
 
-        // Match by email only (case-insensitive). Do NOT require status in the query —
-        // older rows often have null status, which made valid passwords look wrong after edits.
-        $user = Admin::whereRaw('LOWER(TRIM(email)) = ?', [$email])->first();
+        // Prefer the newest matching row when duplicate emails exist.
+        $user = Admin::whereRaw('LOWER(TRIM(email)) = ?', [$email])
+            ->orderByDesc('updated_at')
+            ->orderByDesc('id')
+            ->first();
 
         if (!$user) {
             return back()->withErrors([
@@ -73,12 +75,27 @@ class LoginController extends Controller
             ])->withInput($request->only('email'));
         }
 
-        if (!\Illuminate\Support\Facades\Hash::check($password, (string) $user->password)) {
+        $storedHash = (string) $user->password;
+        $passwordOk = $storedHash !== '' && \Illuminate\Support\Facades\Hash::check($password, $storedHash);
+
+        // Legacy rows sometimes stored plaintext; accept once and upgrade to a hash.
+        if (!$passwordOk && $storedHash !== '' && !preg_match('/^\$2[ayb]\$|^\$argon/i', $storedHash) && hash_equals($storedHash, $password)) {
+            Admin::where('id', $user->id)->update([
+                'password' => \Illuminate\Support\Facades\Hash::make($password),
+                'status' => 'active',
+                'acnt_type_active' => 'active',
+            ]);
+            $user->refresh();
+            $passwordOk = true;
+        }
+
+        if (!$passwordOk) {
             \Illuminate\Support\Facades\Log::warning('Admin login password mismatch', [
                 'admin_id' => $user->id,
                 'email' => $user->email,
                 'status' => $user->status,
                 'acnt_type_active' => $user->acnt_type_active,
+                'hash_prefix' => substr($storedHash, 0, 7),
             ]);
             return back()->withErrors([
                 'email' => 'The provided credentials do not match our records.',

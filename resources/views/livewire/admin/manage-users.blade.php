@@ -97,9 +97,8 @@
                                                     <input type="checkbox" wire:model='selectPage' />
                                                 </th>
                                                 <th>User</th>
-                                                <th>Contact</th>
                                                 <th>Status</th>
-                                                <th class="text-right" style="width:60px;"></th>
+                                                <th class="text-right" style="width:52px;"></th>
                                             </tr>
                                         </thead>
                                         <tbody id="userslisttbl">
@@ -114,16 +113,10 @@
                                                         <a href="{{ route('viewuser', $user->id) }}" class="admin-user-cell text-{{ $text }}">
                                                             <img alt="" src="{{ profile_photo_url($user->profile_photo_path, $user->name) }}">
                                                             <span class="admin-cell-stack">
-                                                                <strong>{{ $user->name }} {{ $user->lastname }}</strong>
+                                                                <strong>{{ $user->name }}</strong>
                                                                 <small>{{ $user->email }}@if ($user->username) &middot; {{ '@' . $user->username }}@endif</small>
                                                             </span>
                                                         </a>
-                                                    </td>
-                                                    <td>
-                                                        <span class="admin-cell-stack">
-                                                            <span>{{ $user->phone ?: '—' }}</span>
-                                                            <small title="{{ $user->created_at }}">Joined {{ $user->created_at->format('M j, Y') }}</small>
-                                                        </span>
                                                     </td>
                                                     <td>
                                                         <span class="badge {{ $user->status == 'active' ? 'badge-success' : 'badge-danger' }}">{{ $user->status }}</span>
@@ -148,7 +141,7 @@
                                                 </tr>
                                             @empty
                                                 <tr>
-                                                    <td colspan="5" class="text-center py-4">No Data Available</td>
+                                                    <td colspan="4" class="text-center py-4">No Data Available</td>
                                                 </tr>
                                             @endforelse
                                         </tbody>
@@ -162,11 +155,9 @@
                                             :badge="$user->status"
                                             :badge-class="$user->status == 'active' ? 'badge-success' : 'badge-danger'"
                                             :avatar="profile_photo_url($user->profile_photo_path, $user->name)"
-                                            :meta="[
-                                                ['label' => 'Username', 'value' => $user->username],
-                                                ['label' => 'Phone', 'value' => $user->phone],
-                                                ['label' => 'Registered', 'value' => $user->created_at->diffForHumans()],
-                                            ]"
+                                            :meta="array_values(array_filter([
+                                                $user->username ? ['label' => 'Username', 'value' => $user->username] : null,
+                                            ]))"
                                         >
                                             <x-slot name="leading">
                                                 <input type="checkbox" wire:model='checkrecord'

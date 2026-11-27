@@ -31,26 +31,31 @@ if (Auth('admin')->User()->dashboard_style == 'light') {
                                 <thead>
                                     <tr>
                                         <th>Admin</th>
-                                        <th>Phone</th>
                                         <th>Role</th>
-                                        <th class="text-right"></th>
+                                        <th class="text-right" style="width:52px;"></th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     @foreach ($admins as $admin)
-                                        @php $adminBlocked = strtolower(trim((string) ($admin->acnt_type_active ?? ''))) === 'blocked' || strtolower(trim((string) ($admin->status ?? ''))) === 'blocked'; @endphp
+                                        @php
+                                            $adminBlocked = strtolower(trim((string) ($admin->acnt_type_active ?? ''))) === 'blocked'
+                                                || strtolower(trim((string) ($admin->status ?? ''))) === 'blocked';
+                                        @endphp
                                         <tr>
-                                            <td data-order="{{ $admin->id }}">
+                                            <td>
                                                 <span class="admin-cell-stack">
-                                                    <strong>{{ $admin->firstName }} {{ $admin->lastName }}</strong>
+                                                    <strong>{{ $admin->firstName }}</strong>
                                                     <small>{{ $admin->email }}</small>
                                                 </span>
                                             </td>
-                                            <td>{{ $admin->phone ?: '—' }}</td>
                                             <td>
                                                 <span class="admin-cell-stack">
                                                     <span>{{ $admin->type }}</span>
-                                                    <small><span class="badge {{ $adminBlocked ? 'badge-danger' : 'badge-success' }}">{{ $admin->acnt_type_active ?: 'blocked' }}</span></small>
+                                                    <small>
+                                                        <span class="badge {{ $adminBlocked ? 'badge-danger' : 'badge-success' }}">
+                                                            {{ $adminBlocked ? 'blocked' : 'active' }}
+                                                        </span>
+                                                    </small>
                                                 </span>
                                             </td>
                                             <td class="text-right">
@@ -86,194 +91,42 @@ if (Auth('admin')->User()->dashboard_style == 'light') {
                                                 </div>
                                             </td>
                                         </tr>
-
-
-                                        <!-- Set admin password Modal (Axion-style: enter new password) -->
-                                        <div id="resetpswdModal{{ $admin->id }}" class="modal fade" role="dialog">
-                                            <div class="modal-dialog">
-                                                <div class="modal-content">
-                                                    <div class="modal-header  ">
-                                                        <h4 class="modal-title ">Set Password</h4>
-                                                        <button type="button" class="close "
-                                                            data-dismiss="modal">&times;</button>
-                                                    </div>
-                                                    <div class="modal-body  p-3">
-                                                        <p class="">Set a new password for
-                                                            {{ $admin->firstName }} {{ $admin->lastName }}
-                                                            <span class="text-muted">({{ $admin->email }})</span>
-                                                        </p>
-                                                        <form method="post" action="{{ route('setadminpass') }}" autocomplete="off">
-                                                            @csrf
-                                                            <input type="hidden" name="user_id" value="{{ $admin->id }}">
-                                                            <div class="form-group">
-                                                                <label>New Password</label>
-                                                                <input type="password" name="new_password" class="form-control"
-                                                                    required minlength="8" autocomplete="new-password"
-                                                                    placeholder="Min. 8 characters">
-                                                            </div>
-                                                            <div class="form-group">
-                                                                <label>Confirm Password</label>
-                                                                <input type="password" name="new_password_confirmation"
-                                                                    class="form-control" required minlength="8"
-                                                                    autocomplete="new-password">
-                                                            </div>
-                                                            <button type="submit" class="btn btn-warning">Save Password</button>
-                                                        </form>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <!-- /Set admin password Modal -->
-
-                                        <!-- Delete user Modal -->
-                                        <div id="deleteModal{{ $admin->id }}" class="modal fade" role="dialog">
-                                            <div class="modal-dialog">
-
-                                                <!-- Modal content-->
-                                                <div class="modal-content">
-                                                    <div class="modal-header ">
-
-                                                        <h4 class="modal-title ">Delete Manager</strong></h4>
-                                                        <button type="button" class="close "
-                                                            data-dismiss="modal">&times;</button>
-                                                    </div>
-                                                    <div class="modal-body  p-3">
-                                                        <p class="">Are you sure you want to delete
-                                                            {{ $admin->firstName }}</p>
-                                                        <a class="btn btn-danger"
-                                                            href="{{ url('admin/dashboard/deleletadmin') }}/{{ $admin->id }}">Yes
-                                                            i'm sure</a>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <!-- /Delete user Modal -->
-
-                                        <!-- Edit user Modal -->
-                                        <div id="edituser{{ $admin->id }}" class="modal fade" role="dialog">
-                                            <div class="modal-dialog">
-                                                <!-- Modal content-->
-                                                <div class="modal-content">
-                                                    <div class="modal-header ">
-
-                                                        <h4 class="modal-title ">Edit user details.</strong></h4>
-                                                        <button type="button" class="close "
-                                                            data-dismiss="modal">&times;</button>
-                                                    </div>
-                                                    <div class="modal-body ">
-                                                        <form style="padding:3px;" role="form" method="post"
-                                                            action="{{ route('editadmin') }}" autocomplete="off">
-                                                            <h5 class=" ">Firstname</h5>
-                                                            <input style="padding:5px;" class="form-control  "
-                                                                value="{{ $admin->firstName }}" type="text"
-                                                                name="fname" required><br />
-                                                            <h5 class=" ">Lastname</h5>
-                                                            <input style="padding:5px;" class="form-control  "
-                                                                value="{{ $admin->lastName }}" type="text"
-                                                                name="l_name" required><br />
-                                                            <h5 class=" ">Email</h5>
-                                                            <input style="padding:5px;" class="form-control  "
-                                                                value="{{ $admin->email }}" type="email"
-                                                                name="email" required autocomplete="off"><br />
-                                                            <h5 class=" ">Phone Number</h5>
-                                                            <input style="padding:5px;" class="form-control  "
-                                                                value="{{ $admin->phone }}" type="text"
-                                                                name="phone" required>
-                                                            <br>
-                                                            <h5 class=" ">Type</h5>
-                                                            <select class="form-control  " name="type">
-                                                                @php $adminRoles = ['Super Admin', 'Admin', 'Conversion Agent']; @endphp
-                                                                @if ($admin->type && !in_array($admin->type, $adminRoles, true))
-                                                                    <option value="{{ $admin->type }}" selected>{{ $admin->type }}</option>
-                                                                @endif
-                                                                @foreach ($adminRoles as $role)
-                                                                    <option value="{{ $role }}" {{ $admin->type === $role ? 'selected' : '' }}>{{ $role }}</option>
-                                                                @endforeach
-                                                            </select><br>
-                                                            <h5 class=" ">New Password (optional)</h5>
-                                                            <input style="padding:5px;" class="form-control  "
-                                                                type="password" name="new_password" minlength="8"
-                                                                autocomplete="new-password"
-                                                                placeholder="Leave blank to keep current password"><br />
-                                                            <h5 class=" ">Confirm New Password</h5>
-                                                            <input style="padding:5px;" class="form-control  "
-                                                                type="password" name="new_password_confirmation" minlength="8"
-                                                                autocomplete="new-password"
-                                                                placeholder="Only if changing password"><br />
-                                                            <input type="hidden" name="_token"
-                                                                value="{{ csrf_token() }}">
-                                                            <input type="hidden" name="user_id"
-                                                                value="{{ $admin->id }}">
-                                                            <input type="submit" class="btn btn-info"
-                                                                value="Update account">
-                                                        </form>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <!-- /Edit user Modal -->
-                                        <!-- send a single user email Modal-->
-                                        <div id="sendmailModal{{ $admin->id }}" class="modal fade" role="dialog">
-                                            <div class="modal-dialog">
-                                                <!-- Modal content-->
-                                                <div class="modal-content">
-                                                    <div class="modal-header ">
-                                                        <h4 class="modal-title ">Send Email Message</h4>
-                                                        <button type="button" class="close "
-                                                            data-dismiss="modal">&times;</button>
-                                                    </div>
-
-                                                    <div class="modal-body ">
-                                                        <p class="">This message will be sent to
-                                                            {{ $admin->firstName }} {{ $admin->lastName }} </p>
-                                                        <form role="form" method="post"
-                                                            action="{{ route('sendmailtoadmin') }}">
-                                                            <input type="hidden" name="user_id"
-                                                                value="{{ $admin->id }}">
-                                                            <div class="form-group">
-                                                                <input type="text" name="subject"
-                                                                    class="form-control  "
-                                                                    placeholder="Enter Email Subject">
-                                                            </div>
-                                                            <div class="form-group">
-                                                                <textarea class="form-control  " name="message " row="3" placeholder="Type your message here" required></textarea>
-                                                            </div>
-                                                            <div class="form-group">
-                                                                <input type="hidden" name="_token"
-                                                                    value="{{ csrf_token() }}">
-                                                                <input type="submit" class="btn btn-primary"
-                                                                    value="Send">
-                                                            </div>
-                                                        </form>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
                                     @endforeach
                                 </tbody>
                             </table>
                         </div>
+
                         <div class="admin-mobile-list">
                             @foreach ($admins as $admin)
+                                @php
+                                    $adminBlocked = strtolower(trim((string) ($admin->acnt_type_active ?? ''))) === 'blocked'
+                                        || strtolower(trim((string) ($admin->status ?? ''))) === 'blocked';
+                                @endphp
                                 <x-admin.mobile-list-card
-                                    :title="trim($admin->firstName . ' ' . $admin->lastName)"
+                                    :title="$admin->firstName"
                                     :subtitle="$admin->email"
                                     :badge="$admin->type"
-                                    :badge-class="$admin->acnt_type_active == 'blocked' || $admin->acnt_type_active == null ? 'badge-danger' : 'badge-success'"
+                                    :badge-class="$adminBlocked ? 'badge-danger' : 'badge-success'"
                                     :meta="[
-                                        ['label' => 'ID', 'value' => $admin->id],
-                                        ['label' => 'Phone', 'value' => $admin->phone],
-                                        ['label' => 'Status', 'value' => $admin->acnt_type_active],
+                                        ['label' => 'Status', 'value' => $adminBlocked ? 'blocked' : 'active'],
                                     ]"
                                 >
-                                    @if ($admin->acnt_type_active == null || $admin->acnt_type_active == 'blocked')
-                                        <a class="btn btn-primary btn-sm" href="{{ url('admin/dashboard/unblock') }}/{{ $admin->id }}">Unblock</a>
-                                    @else
-                                        <a class="btn btn-danger btn-sm" href="{{ url('admin/dashboard/ublock') }}/{{ $admin->id }}">Block</a>
-                                    @endif
-                                    <a href="#" data-toggle="modal" data-target="#resetpswdModal{{ $admin->id }}" class="btn btn-warning btn-sm">Set Password</a>
-                                    <a href="#" data-toggle="modal" data-target="#edituser{{ $admin->id }}" class="btn btn-secondary btn-sm">Edit</a>
-                                    <a href="#" data-toggle="modal" data-target="#deleteModal{{ $admin->id }}" class="btn btn-danger btn-sm">Delete</a>
+                                    <div class="dropdown d-inline-block">
+                                        <button class="btn btn-light btn-sm admin-kebab" type="button"
+                                            data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-label="Actions">
+                                            <i class="fas fa-ellipsis-v"></i>
+                                        </button>
+                                        <div class="dropdown-menu dropdown-menu-right">
+                                            <a href="#" data-toggle="modal" data-target="#edituser{{ $admin->id }}" class="dropdown-item">Edit</a>
+                                            <a href="#" data-toggle="modal" data-target="#resetpswdModal{{ $admin->id }}" class="dropdown-item">Set password</a>
+                                            @if ($adminBlocked)
+                                                <a class="dropdown-item" href="{{ url('admin/dashboard/unblock') }}/{{ $admin->id }}">Unblock</a>
+                                            @else
+                                                <a class="dropdown-item" href="{{ url('admin/dashboard/ublock') }}/{{ $admin->id }}">Block</a>
+                                            @endif
+                                            <a href="#" data-toggle="modal" data-target="#deleteModal{{ $admin->id }}" class="dropdown-item text-danger">Delete</a>
+                                        </div>
+                                    </div>
                                 </x-admin.mobile-list-card>
                             @endforeach
                         </div>
@@ -281,4 +134,131 @@ if (Auth('admin')->User()->dashboard_style == 'light') {
                 </div>
             </div>
         </div>
-    @endsection
+
+        {{-- Modals must sit outside <table>/<tr> or browsers break the layout and form posts. --}}
+        @foreach ($admins as $admin)
+            <div id="resetpswdModal{{ $admin->id }}" class="modal fade" role="dialog" tabindex="-1">
+                <div class="modal-dialog">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h4 class="modal-title">Set Password</h4>
+                            <button type="button" class="close" data-dismiss="modal">&times;</button>
+                        </div>
+                        <div class="modal-body p-3">
+                            <p>
+                                Set a new password for {{ $admin->firstName }}
+                                <span class="text-muted">({{ $admin->email }})</span>
+                            </p>
+                            <p class="text-muted small mb-3">This is the only place to change an admin password. Edit is for name, email, phone, and role only.</p>
+                            <form method="post" action="{{ route('setadminpass') }}" autocomplete="off">
+                                @csrf
+                                <input type="hidden" name="user_id" value="{{ $admin->id }}">
+                                <div class="form-group">
+                                    <label>New Password</label>
+                                    <input type="password" name="new_password" class="form-control"
+                                        required minlength="8" autocomplete="new-password"
+                                        placeholder="Min. 8 characters">
+                                </div>
+                                <div class="form-group">
+                                    <label>Confirm Password</label>
+                                    <input type="password" name="new_password_confirmation"
+                                        class="form-control" required minlength="8"
+                                        autocomplete="new-password">
+                                </div>
+                                <button type="submit" class="btn btn-warning">Save Password</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="deleteModal{{ $admin->id }}" class="modal fade" role="dialog" tabindex="-1">
+                <div class="modal-dialog">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h4 class="modal-title">Delete Manager</h4>
+                            <button type="button" class="close" data-dismiss="modal">&times;</button>
+                        </div>
+                        <div class="modal-body p-3">
+                            <p>Are you sure you want to delete {{ $admin->firstName }}?</p>
+                            <a class="btn btn-danger" href="{{ url('admin/dashboard/deleletadmin') }}/{{ $admin->id }}">Yes, I'm sure</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="edituser{{ $admin->id }}" class="modal fade" role="dialog" tabindex="-1">
+                <div class="modal-dialog">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h4 class="modal-title">Edit admin</h4>
+                            <button type="button" class="close" data-dismiss="modal">&times;</button>
+                        </div>
+                        <div class="modal-body">
+                            <form style="padding:3px;" role="form" method="post"
+                                action="{{ route('editadmin') }}" autocomplete="off">
+                                @csrf
+                                <input type="hidden" name="user_id" value="{{ $admin->id }}">
+                                <h5>First name</h5>
+                                <input style="padding:5px;" class="form-control"
+                                    value="{{ $admin->firstName }}" type="text"
+                                    name="fname" required><br />
+                                <h5>Last name</h5>
+                                <input style="padding:5px;" class="form-control"
+                                    value="{{ $admin->lastName }}" type="text"
+                                    name="l_name" required><br />
+                                <h5>Email</h5>
+                                <input style="padding:5px;" class="form-control"
+                                    value="{{ $admin->email }}" type="email"
+                                    name="email" required autocomplete="off"><br />
+                                <h5>Phone</h5>
+                                <input style="padding:5px;" class="form-control"
+                                    value="{{ $admin->phone }}" type="text"
+                                    name="phone"><br />
+                                <h5>Type</h5>
+                                <select class="form-control" name="type">
+                                    @php $adminRoles = ['Super Admin', 'Admin', 'Conversion Agent']; @endphp
+                                    @if ($admin->type && !in_array($admin->type, $adminRoles, true))
+                                        <option value="{{ $admin->type }}" selected>{{ $admin->type }}</option>
+                                    @endif
+                                    @foreach ($adminRoles as $role)
+                                        <option value="{{ $role }}" {{ $admin->type === $role ? 'selected' : '' }}>{{ $role }}</option>
+                                    @endforeach
+                                </select><br />
+                                <p class="text-muted small">To change their password, use <strong>Set password</strong> from the actions menu.</p>
+                                <input type="submit" class="btn btn-info" value="Update account">
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="sendmailModal{{ $admin->id }}" class="modal fade" role="dialog" tabindex="-1">
+                <div class="modal-dialog">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h4 class="modal-title">Send Email Message</h4>
+                            <button type="button" class="close" data-dismiss="modal">&times;</button>
+                        </div>
+                        <div class="modal-body">
+                            <p>This message will be sent to {{ $admin->firstName }}</p>
+                            <form role="form" method="post" action="{{ route('sendmailtoadmin') }}">
+                                @csrf
+                                <input type="hidden" name="user_id" value="{{ $admin->id }}">
+                                <div class="form-group">
+                                    <input type="text" name="subject" class="form-control" placeholder="Enter Email Subject">
+                                </div>
+                                <div class="form-group">
+                                    <textarea class="form-control" name="message" rows="3" placeholder="Type your message here" required></textarea>
+                                </div>
+                                <div class="form-group">
+                                    <input type="submit" class="btn btn-primary" value="Send">
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        @endforeach
+    </div>
+@endsection
