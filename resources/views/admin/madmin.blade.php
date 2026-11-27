@@ -38,7 +38,7 @@ if (Auth('admin')->User()->dashboard_style == 'light') {
                                 </thead>
                                 <tbody>
                                     @foreach ($admins as $admin)
-                                        @php $adminBlocked = $admin->acnt_type_active == null || $admin->acnt_type_active == 'blocked'; @endphp
+                                        @php $adminBlocked = strtolower(trim((string) ($admin->acnt_type_active ?? ''))) === 'blocked' || strtolower(trim((string) ($admin->status ?? ''))) === 'blocked'; @endphp
                                         <tr>
                                             <td data-order="{{ $admin->id }}">
                                                 <span class="admin-cell-stack">
@@ -102,18 +102,18 @@ if (Auth('admin')->User()->dashboard_style == 'light') {
                                                             {{ $admin->firstName }} {{ $admin->lastName }}
                                                             <span class="text-muted">({{ $admin->email }})</span>
                                                         </p>
-                                                        <form method="post" action="{{ route('setadminpass') }}">
+                                                        <form method="post" action="{{ route('setadminpass') }}" autocomplete="off">
                                                             @csrf
                                                             <input type="hidden" name="user_id" value="{{ $admin->id }}">
                                                             <div class="form-group">
                                                                 <label>New Password</label>
-                                                                <input type="password" name="password" class="form-control"
+                                                                <input type="password" name="new_password" class="form-control"
                                                                     required minlength="8" autocomplete="new-password"
                                                                     placeholder="Min. 8 characters">
                                                             </div>
                                                             <div class="form-group">
                                                                 <label>Confirm Password</label>
-                                                                <input type="password" name="password_confirmation"
+                                                                <input type="password" name="new_password_confirmation"
                                                                     class="form-control" required minlength="8"
                                                                     autocomplete="new-password">
                                                             </div>
@@ -162,7 +162,7 @@ if (Auth('admin')->User()->dashboard_style == 'light') {
                                                     </div>
                                                     <div class="modal-body ">
                                                         <form style="padding:3px;" role="form" method="post"
-                                                            action="{{ route('editadmin') }}">
+                                                            action="{{ route('editadmin') }}" autocomplete="off">
                                                             <h5 class=" ">Firstname</h5>
                                                             <input style="padding:5px;" class="form-control  "
                                                                 value="{{ $admin->firstName }}" type="text"
@@ -174,7 +174,7 @@ if (Auth('admin')->User()->dashboard_style == 'light') {
                                                             <h5 class=" ">Email</h5>
                                                             <input style="padding:5px;" class="form-control  "
                                                                 value="{{ $admin->email }}" type="email"
-                                                                name="email" required><br />
+                                                                name="email" required autocomplete="off"><br />
                                                             <h5 class=" ">Phone Number</h5>
                                                             <input style="padding:5px;" class="form-control  "
                                                                 value="{{ $admin->phone }}" type="text"
@@ -190,14 +190,14 @@ if (Auth('admin')->User()->dashboard_style == 'light') {
                                                                     <option value="{{ $role }}" {{ $admin->type === $role ? 'selected' : '' }}>{{ $role }}</option>
                                                                 @endforeach
                                                             </select><br>
-                                                            <h5 class=" ">New Password</h5>
+                                                            <h5 class=" ">New Password (optional)</h5>
                                                             <input style="padding:5px;" class="form-control  "
-                                                                type="password" name="password" minlength="8"
+                                                                type="password" name="new_password" minlength="8"
                                                                 autocomplete="new-password"
                                                                 placeholder="Leave blank to keep current password"><br />
                                                             <h5 class=" ">Confirm New Password</h5>
                                                             <input style="padding:5px;" class="form-control  "
-                                                                type="password" name="password_confirmation" minlength="8"
+                                                                type="password" name="new_password_confirmation" minlength="8"
                                                                 autocomplete="new-password"
                                                                 placeholder="Only if changing password"><br />
                                                             <input type="hidden" name="_token"

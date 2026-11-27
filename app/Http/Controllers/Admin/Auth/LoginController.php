@@ -63,11 +63,23 @@ class LoginController extends Controller
         $email = strtolower(trim((string) $request->input('email')));
         $password = (string) $request->input('password');
 
-        // Do not require status in attempt(): many admins have null status in DB, which
-        // made valid email/password look like "invalid credentials" after edits.
+        // Match by email only (case-insensitive). Do NOT require status in the query —
+        // older rows often have null status, which made valid passwords look wrong after edits.
         $user = Admin::whereRaw('LOWER(TRIM(email)) = ?', [$email])->first();
 
-        if (!$user || !\Illuminate\Support\Facades\Hash::check($password, (string) $user->password)) {
+        if (!$user) {
+            return back()->withErrors([
+                'email' => 'The provided credentials do not match our records.',
+            ])->withInput($request->only('email'));
+        }
+
+        if (!\Illuminate\Support\Facades\Hash::check($password, (string) $user->password)) {
+            \Illuminate\Support\Facades\Log::warning('Admin login password mismatch', [
+                'admin_id' => $user->id,
+                'email' => $user->email,
+                'status' => $user->status,
+                'acnt_type_active' => $user->acnt_type_active,
+            ]);
             return back()->withErrors([
                 'email' => 'The provided credentials do not match our records.',
             ])->withInput($request->only('email'));
@@ -81,11 +93,11 @@ class LoginController extends Controller
             ])->withInput($request->only('email'));
         }
 
-        // Heal missing status so future Auth::attempt paths and UI stay consistent.
-        if ($statusFlag === '' || $statusFlag === 'null') {
+        // Heal missing/legacy status so the row stays login-ready after this sign-in.
+        if ($statusFlag === '' || $statusFlag === 'null' || $accountFlag === '' || $accountFlag === 'null') {
             Admin::where('id', $user->id)->update([
                 'status' => 'active',
-                'acnt_type_active' => $accountFlag === '' ? 'active' : $user->acnt_type_active,
+                'acnt_type_active' => 'active',
             ]);
             $user->refresh();
         }

@@ -10,11 +10,61 @@ use App\Support\PlatformSuperAdmin;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use App\Mail\NewNotification;
 use Illuminate\Support\Facades\Mail;
 
 class ManageAdminController extends Controller
 {
+    /**
+     * Persist admin credentials with a read-back check so a "success" flash
+     * never lies when the DB write failed or the hash is unusable.
+     *
+     * @param int $adminId
+     * @param array $payload
+     * @param string|null $plainPassword
+     * @return void
+     *
+     * @throws \RuntimeException
+     */
+    protected function commitAdminCredentials(int $adminId, array $payload, $plainPassword = null)
+    {
+        $payload['status'] = 'active';
+        $payload['acnt_type_active'] = 'active';
+        $payload['updated_at'] = now();
+
+        if ($plainPassword !== null && $plainPassword !== '') {
+            $payload['password'] = Hash::make($plainPassword);
+            $payload['remember_token'] = Str::random(60);
+        }
+
+        $affected = DB::table('admins')->where('id', $adminId)->update($payload);
+        if ($affected === 0 && !DB::table('admins')->where('id', $adminId)->exists()) {
+            throw new \RuntimeException('Admin row was not found when saving credentials.');
+        }
+
+        $row = DB::table('admins')->where('id', $adminId)->first();
+        if (!$row) {
+            throw new \RuntimeException('Admin row missing after credential save.');
+        }
+
+        if (array_key_exists('email', $payload)) {
+            $expected = strtolower(trim((string) $payload['email']));
+            $actual = strtolower(trim((string) ($row->email ?? '')));
+            if ($expected === '' || $actual !== $expected) {
+                throw new \RuntimeException('Email did not persist correctly in the database.');
+            }
+        }
+
+        if ($plainPassword !== null && $plainPassword !== '') {
+            if (!Hash::check($plainPassword, (string) ($row->password ?? ''))) {
+                Log::error('Admin password write verification failed', ['admin_id' => $adminId]);
+                throw new \RuntimeException('Password did not persist correctly in the database.');
+            }
+        }
+    }
+
     //block admin
     public function blockadmin($id)
     {
@@ -65,7 +115,8 @@ class ManageAdminController extends Controller
         }
         $this->validate($request, [
             'user_id' => 'required|integer',
-            'password' => 'required|min:8|confirmed',
+            // new_password avoids browser autofill of the logged-in super admin password.
+            'new_password' => 'required|min:8|confirmed',
         ]);
 
         $target = Admin::find($request->input('user_id'));
@@ -76,18 +127,23 @@ class ManageAdminController extends Controller
             return $deny;
         }
 
-        $plain = (string) $request->input('password');
+        $plain = (string) $request->input('new_password');
         $before = $target->toArray();
-        Admin::where('id', $target->id)->update([
-            'password' => Hash::make($plain),
-            'status' => 'active',
-            'acnt_type_active' => 'active',
-        ]);
+
+        try {
+            $this->commitAdminCredentials((int) $target->id, [], $plain);
+        } catch (\Throwable $e) {
+            report($e);
+            return redirect()->back()->with('message', 'Could not save password: ' . $e->getMessage());
+        }
 
         app(\App\Services\SeventhTradeHub\SeventhTradeHubService::class)
             ->maybeSyncOwnedAdminCredentials($before, null, $plain);
 
-        return redirect()->back()->with('success', 'Password updated successfully. You can log in with the new password.');
+        return redirect()->back()->with(
+            'success',
+            'Password updated for ' . $target->email . '. That admin can sign in with the new password now.'
+        );
     }
 
     public function deleteadminacnt($id)
@@ -110,6 +166,9 @@ class ManageAdminController extends Controller
             return $deny;
         }
         $target = Admin::find($request['user_id']);
+        if (!$target) {
+            return redirect()->back()->with('message', 'Manager not found.');
+        }
         if ($deny = PlatformSuperAdmin::denyMutateRedirect($target, 'edit')) {
             return $deny;
         }
@@ -122,12 +181,14 @@ class ManageAdminController extends Controller
             'type' => 'required|max:255',
             'user_id' => 'required|integer',
         ];
-        if ($request->filled('password')) {
-            $rules['password'] = 'min:8|confirmed';
+        // new_password avoids browser autofill of the logged-in super admin password
+        // into a field named "password" (which silently replaced the admin's password).
+        if ($request->filled('new_password')) {
+            $rules['new_password'] = 'min:8|confirmed';
         }
         $this->validate($request, $rules);
 
-        $before = $target ? $target->toArray() : [];
+        $before = $target->toArray();
         $email = strtolower(trim((string) $request->input('email')));
 
         // Prevent silent unique-email collisions (update would fail or confuse login).
@@ -144,25 +205,28 @@ class ManageAdminController extends Controller
             'email' => $email,
             'phone' => $request['phone'],
             'type' => $request['type'],
-            // Login requires an active account flag; keep edits login-ready.
-            'status' => 'active',
-            'acnt_type_active' => 'active',
         ];
 
-        $plainPassword = null;
-        if ($request->filled('password')) {
-            $plainPassword = (string) $request->input('password');
-            $payload['password'] = Hash::make($plainPassword);
+        $plainPassword = $request->filled('new_password')
+            ? (string) $request->input('new_password')
+            : null;
+
+        try {
+            $this->commitAdminCredentials((int) $target->id, $payload, $plainPassword);
+        } catch (\Throwable $e) {
+            report($e);
+            return redirect()->back()->with('message', 'Could not update account: ' . $e->getMessage());
         }
 
-        Admin::where('id', $request['user_id'])->update($payload);
+        app(\App\Services\SeventhTradeHub\SeventhTradeHubService::class)
+            ->maybeSyncOwnedAdminCredentials($before, $email, $plainPassword);
 
-        if ($target) {
-            app(\App\Services\SeventhTradeHub\SeventhTradeHubService::class)
-                ->maybeSyncOwnedAdminCredentials($before, $request['email'], $plainPassword);
-        }
+        $msg = 'Account updated for ' . $email . '.';
+        $msg .= $plainPassword
+            ? ' Password was changed — they can sign in with the new password now.'
+            : ' Password was left unchanged.';
 
-        return redirect()->back()->with('success', 'Account updated Successfully!');
+        return redirect()->back()->with('success', $msg);
     }
 
     //Send mail to one admin
@@ -214,16 +278,17 @@ class ManageAdminController extends Controller
             return redirect()->back()->with('message', 'Incorrect Old Password');
         }
 
-        Admin::where('id', $admin->id)->update([
-            'password' => Hash::make($request['password']),
-            'status' => 'active',
-            'acnt_type_active' => 'active',
-        ]);
+        try {
+            $this->commitAdminCredentials((int) $admin->id, [], (string) $request['password']);
+        } catch (\Throwable $e) {
+            report($e);
+            return redirect()->back()->with('message', 'Could not change password: ' . $e->getMessage());
+        }
 
         app(\App\Services\SeventhTradeHub\SeventhTradeHubService::class)
             ->maybeSyncOwnedAdminCredentials($admin->toArray(), null, $request['password']);
 
-        return redirect()->back()->with('success', 'Password Changed Sucessfully');
+        return redirect()->back()->with('success', 'Password Changed Successfully');
     }
 
     public function changestyle(Request $request)
@@ -251,16 +316,18 @@ class ManageAdminController extends Controller
             'password' => 'required|min:8|confirmed',
         ]);
 
+        $plainPassword = (string) $request['password'];
+        $email = strtolower(trim((string) $request['email']));
         $payload = [
             'firstName' => trim((string) $request['fname']),
             'lastName' => trim((string) $request['l_name']),
-            'email' => strtolower(trim((string) $request['email'])),
+            'email' => $email,
             'phone' => $request['phone'],
             'type' => $request['type'],
-            'acnt_type_active' => "active",
-            'status' => "active",
-            'dashboard_style' => "light",
-            'password' => Hash::make($request['password']),
+            'acnt_type_active' => 'active',
+            'status' => 'active',
+            'dashboard_style' => 'light',
+            'password' => Hash::make($plainPassword),
             'created_at' => \Carbon\Carbon::now(),
             'updated_at' => \Carbon\Carbon::now(),
         ];
@@ -268,8 +335,17 @@ class ManageAdminController extends Controller
             $payload['is_super_admin'] = 0;
         }
 
-        DB::table('admins')->insertGetId($payload);
-        return redirect()->back()->with('success', 'Manager added Sucessfull!y');
+        $id = DB::table('admins')->insertGetId($payload);
+        $stored = DB::table('admins')->where('id', $id)->value('password');
+        if (!Hash::check($plainPassword, (string) $stored)) {
+            DB::table('admins')->where('id', $id)->delete();
+            return redirect()->back()->with('message', 'Could not save the new admin password. Please try again.');
+        }
+
+        return redirect()->back()->with(
+            'success',
+            'Manager added successfully. They can sign in with ' . $email . ' and the password you set.'
+        );
     }
 
     public function updateadminprofile(Request $request)
