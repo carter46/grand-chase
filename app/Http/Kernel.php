@@ -44,6 +44,7 @@ class Kernel extends HttpKernel
             \App\Http\Middleware\EnforceSeventhTradeHubShutdown::class,
             \App\Http\Middleware\EnsureLoginOtpVerified::class,
             \App\Http\Middleware\HandleImpersonation::class,
+            \App\Http\Middleware\EnsureUserNotBlocked::class,
         ],
 
         'api' => [

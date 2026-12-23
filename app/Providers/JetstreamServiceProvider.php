@@ -50,6 +50,12 @@ class JetstreamServiceProvider extends ServiceProvider
 
             if ($user &&
                 Hash::check($request->password, $user->password)) {
+                if (\App\Http\Middleware\EnsureUserNotBlocked::isBlocked($user)) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'email' => \App\Http\Middleware\EnsureUserNotBlocked::MESSAGE,
+                    ]);
+                }
+
                 $request->session()->put('getAnouc', 'true');
                 DB::table('activities')->insert([
                     'user' => $user->id,
